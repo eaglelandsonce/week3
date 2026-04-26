@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Five-Prompts Tic-Tac-Toe</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-br from-indigo-50 via-sky-50 to-emerald-100 min-h-screen flex items-center justify-center p-6">
+  <div class="w-full max-w-5xl bg-white/90 backdrop-blur rounded-2xl shadow-xl p-6">
+    <h1 class="text-3xl md:text-4xl font-extrabold text-center text-indigo-700">
+      Five-Prompts Tic-Tac-Toe
+    </h1>
+
+    <p class="text-center text-sm text-gray-600 mt-2">
+      Source:
+      <a class="text-blue-600 underline" target="_blank" rel="noopener"
+         href="https://www.linkedin.com/pulse/five-core-prompting-techniques-practical-ai-systems-concepts-lively-a4m1e/">
+        Five Core Prompting Techniques for Practical AI Systems
+      </a>
+    </p>
+
+    <div id="banner" class="hidden bg-indigo-100 border border-indigo-300 text-indigo-900 font-semibold text-center py-2 rounded mt-4"></div>
+
+    <div class="mt-6 flex flex-col md:flex-row md:space-x-6 space-y-4 md:space-y-0">
+      <!-- Board -->
+      <div id="board" class="grid grid-cols-3 gap-3 p-3 bg-gray-50 rounded-xl border-4 border-gray-200 mx-auto" style="width: 360px;"></div>
+
+      <!-- Question Panel -->
+      <div id="questionPanel" class="md:w-1/2 w-full bg-gray-50 rounded-xl shadow-inner p-4">
+        <h2 id="panelQuestion" class="text-lg md:text-xl font-semibold text-gray-800">
+          Select a square to view the question
+        </h2>
+        <ul id="panelChoices" class="mt-4 space-y-2"></ul>
+        <p id="panelHint" class="mt-3 text-sm text-gray-600 hidden"></p>
+        <div class="mt-4 flex items-center flex-wrap gap-2">
+          <button id="hintBtn" class="px-3 py-1.5 bg-gray-200 text-gray-700 rounded hover:bg-gray-300">
+            Show Hint
+          </button>
+          <button id="clearBtn" class="px-3 py-1.5 bg-white border rounded hover:bg-gray-100">
+            Clear Panel
+          </button>
+          <button id="openRef" class="px-3 py-1.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded hover:bg-emerald-100">
+            Open Article
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between mt-6 space-y-3 md:space-y-0">
+      <p id="status" class="text-lg font-medium text-gray-800"></p>
+      <div class="flex items-center space-x-2">
+        <label class="text-sm text-gray-600">Mode:</label>
+        <select id="mode" class="border rounded px-2 py-1 text-sm">
+          <option value="two">Two Players (X vs O)</option>
+          <option value="solo">Solo (You are X)</option>
+        </select>
+        <button id="restartBtn" class="px-4 py-2 bg-indigo-700 text-white rounded hover:bg-indigo-800">
+          Restart
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Utility: shuffle to vary correct answer ordering each round
+    const randShuffle = (arr) => arr
+      .map(x => ({ x, r: Math.random() }))
+      .sort((a,b) => a.r - b.r)
+      .map(o => o.x);
+    // ----------------- QUESTION BANK (Five Prompting Techniques) -----------------
+    // NOTE: 'answer' is 1-based index of the correct choice BEFORE shuffling.
+    const QUESTION_BANK = [
+      {
+        question: "Which prompting technique breaks a complex task into smaller steps whose outputs feed into the next step?",
+        choices: [
+          "Chaining of Prompts",
+          "Task-based Prompt",
+          "Persona Prompt",
+          "Example-biased Prompt"
+        ],
+        answer: 1,
+        hint: "Think of multi-step lesson design or multi-node agent workflows."
+      },
+      {
+        question: "Which technique is best when you need a specific structure (for example: '4 criteria, 4 levels, markdown table')?",
+        choices: [
+          "Persona Prompt",
+          "Instructional Prompts",
+          "Example-biased Prompt",
+          "Task-based Prompt"
+        ],
+        answer: 2,
+        hint: "You give the model step-by-step instructions and constraints."
+      },
+      {
+        question: "You say: 'You are a pragmatic business strategist explaining vector databases to executives.' Which technique is this?",
+        choices: [
+          "Task-based Prompt",
+          "Chaining of Prompts",
+          "Persona Prompt",
+          "Example-biased Prompt"
+        ],
+        answer: 3,
+        hint: "It changes tone and depth by assigning a role."
+      },
+      {
+        question: "You need the model to return pure JSON like {\"category\": \"technical_issue\"}. Which technique focuses on specifying that transformation and format?",
+        choices: [
+          "Task-based Prompt",
+          "Chaining of Prompts",
+          "Persona Prompt",
+          "Example-biased Prompt"
+        ],
+        answer: 1,
+        hint: "Back-end integrations love this style."
+      },
+      {
+        question: "You show three graded examples of short answers labeled high/medium/low, then ask the model to grade a new answer. Which technique are you using?",
+        choices: [
+          "Chaining of Prompts",
+          "Instructional Prompts",
+          "Example-biased Prompt",
+          "Task-based Prompt"
+        ],
+        answer: 3,
+        hint: "Also called few-shot or in-context learning."
+      },
+      {
+        question: "Why does chaining of prompts often improve reliability?",
+        choices: [
+          "It uses a secret training dataset.",
+          "It reduces the task into focused steps and localizes errors.",
+          "It forces the model to answer faster.",
+          "It disables randomness completely."
+        ],
+        answer: 2,
+        hint: "Similar to how humans break big problems into subproblems."
+      },
+      {
+        question: "In the lesson-design use case, which step is a good FIRST link in the chain?",
+        choices: [
+          "Generate quiz questions immediately.",
+          "Generate detailed rubrics for grading.",
+          "Generate clear learning objectives.",
+          "Translate the lesson into another language."
+        ],
+        answer: 3,
+        hint: "Objectives come before activities and assessments."
+      },
+      {
+        question: "In the rubric use case, which technique is primarily being demonstrated?",
+        choices: [
+          "Instructional Prompts",
+          "Persona Prompt",
+          "Example-biased Prompt",
+          "Task-based Prompt"
+        ],
+        answer: 1,
+        hint: "The prompt specifies column names, number of criteria, and length."
+      },
+      {
+        question: "What is the main purpose of a persona prompt?",
+        choices: [
+          "To lower API costs",
+          "To control maximum length",
+          "To shape voice, perspective, and audience alignment",
+          "To automatically generate embeddings"
+        ],
+        answer: 3,
+        hint: "It changes how something is said, not just what is said."
+      },
+      {
+        question: "In the auto-tagging student questions scenario, what categories are being predicted?",
+        choices: [
+          "high, medium, low",
+          "homework, conceptual_understanding, course_logistics, technical_issue",
+          "route-table, subnet, gateway, NVA",
+          "pass, fail"
+        ],
+        answer: 2,
+        hint: "They’re used to route questions to the right support channel."
+      },
+      {
+        question: "Which technique is MOST appropriate when building a help-desk classifier that returns a single label and a reason in JSON?",
+        choices: [
+          "Task-based Prompt",
+          "Persona Prompt",
+          "Example-biased Prompt",
+          "Chaining of Prompts"
+        ],
+        answer: 1,
+        hint: "The key is defining the task and output schema."
+      },
+      {
+        question: "In the overfitting grader example, why are example-biased prompts powerful?",
+        choices: [
+          "They reduce token usage.",
+          "They teach the model the grading pattern directly in the prompt.",
+          "They remove the need for labels.",
+          "They turn JSON into free text."
+        ],
+        answer: 2,
+        hint: "The model infers the mapping from answer → label from the samples."
+      },
+      {
+        question: "Which technique would you use to have the model first summarize a lecture, then generate quiz questions, then create flashcards?",
+        choices: [
+          "Persona Prompt",
+          "Chaining of Prompts",
+          "Instructional Prompts",
+          "Example-biased Prompt"
+        ],
+        answer: 2,
+        hint: "Think pipeline or workflow with multiple linked steps."
+      },
+      {
+        question: "You want the same technical topic explained in different ways to executives, undergrads, and high-school students. Which technique is central?",
+        choices: [
+          "Task-based Prompt",
+          "Persona Prompt",
+          "Example-biased Prompt",
+          "Chaining of Prompts"
+        ],
+        answer: 2,
+        hint: "Each audience gets its own role description."
+      },
+      {
+        question: "Instructional prompts are especially useful because…",
+        choices: [
+          "They eliminate hallucinations completely.",
+          "They let you specify structure, tone, and constraints explicitly.",
+          "They automatically chain prompts without code.",
+          "They only work with code-related tasks."
+        ],
+        answer: 2,
+        hint: "Think of them as mini-specifications for the output."
+      },
+      {
+        question: "Which technique is MOST similar to giving worked examples to a student and then assigning a new practice problem?",
+        choices: [
+          "Example-biased Prompt",
+          "Task-based Prompt",
+          "Persona Prompt",
+          "Instructional Prompt"
+        ],
+        answer: 1,
+        hint: "The model learns from the pattern of examples."
+      },
+      {
+        question: "In a production system like TechLens that analyzes lectures, how might chaining be used?",
+        choices: [
+          "One giant prompt that does everything at once.",
+          "Separate steps: transcribe → extract topics → evaluate → suggest improvements.",
+          "Randomly choosing prompts each time.",
+          "Only calling a single persona prompt."
+        ],
+        answer: 2,
+        hint: "Multiple smaller steps produce more controllable behavior."
+      },
+      {
+        question: "Which technique would you rely on when you want the model to be a 'supportive teaching coach' and give encouraging feedback?",
+        choices: [
+          "Task-based Prompt",
+          "Persona Prompt",
+          "Example-biased Prompt",
+          "Chaining of Prompts"
+        ],
+        answer: 2,
+        hint: "The role is all about tone and style."
+      }
+    ];
+    // ----------------- GAME STATE -----------------
+    let currentPlayer, boardState, selectedCell, cellQuestions, mode;
+    const boardEl = document.getElementById('board');
+    const statusEl = document.getElementById('status');
+    const bannerEl = document.getElementById('banner');
+    const hintBtn = document.getElementById('hintBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const panelQuestion = document.getElementById('panelQuestion');
+    const panelChoices = document.getElementById('panelChoices');
+    const panelHint = document.getElementById('panelHint');
+    const restartBtn = document.getElementById('restartBtn');
+    const modeSel = document.getElementById('mode');
+    function initGame() {
+      mode = modeSel.value;
+      currentPlayer = 'X';
+      boardState = Array(9).fill('');
+      bannerEl.classList.add('hidden');
+      statusEl.innerText = '';
+      selectedCell = null;
+      // Pick 9 random questions and shuffle answer choices
+      const picked = randShuffle(QUESTION_BANK).slice(0, 9).map(q => {
+        const original = q.choices.map((c, i) => ({ text: c, idx: i + 1 }));
+        const shuffled = randShuffle(original);
+        const newChoices = shuffled.map(o => o.text);
+        const newAnswerIndex = shuffled.findIndex(o => o.idx === q.answer) + 1;
+        return { question: q.question, choices: newChoices, answer: newAnswerIndex, hint: q.hint || '' };
+      });
+      cellQuestions = picked;
+      panelQuestion.innerText = 'Select a square to view the question';
+      panelChoices.innerHTML = '';
+      panelHint.classList.add('hidden');
+      panelHint.innerText = '';
+      renderBoard();
+    }
+    function renderBoard() {
+      boardEl.innerHTML = '';
+      for (let idx = 0; idx < 9; idx++) {
+        const mark = boardState[idx];
+        const btn = document.createElement('button');
+        let cls = 'bg-white aspect-square w-24 md:w-28 flex items-center justify-center text-3xl font-extrabold rounded-xl shadow hover:bg-gray-100 transition';
+        if (mark === 'X') cls += ' text-indigo-700';
+        if (mark === 'O') cls += ' text-fuchsia-700';
+        btn.className = cls;
+        btn.textContent = mark;
+        btn.disabled = mark !== '';
+        btn.addEventListener('click', () => openQuestion(idx));
+        boardEl.appendChild(btn);
+      }
+      statusEl.innerText = `Current: ${currentPlayer}`;
+    }
+    function openQuestion(idx) {
+      selectedCell = idx;
+      const q = cellQuestions[idx];
+      panelQuestion.innerText = q.question;
+      panelChoices.innerHTML = '';
+      panelHint.classList.add('hidden');
+      panelHint.innerText = q.hint || '';
+      q.choices.forEach((c, i) => {
+        const li = document.createElement('li');
+        const btn = document.createElement('button');
+        btn.innerText = c;
+        btn.className = 'w-full text-left px-4 py-2 bg-gray-100 rounded hover:bg-gray-200';
+        btn.addEventListener('click', () => handleAnswer(i + 1));
+        li.appendChild(btn);
+        panelChoices.appendChild(li);
+      });
+    }
+    function handleAnswer(choice) {
+      const q = cellQuestions[selectedCell];
+      if (choice === q.answer) {
+        boardState[selectedCell] = currentPlayer;
+        renderBoard();
+        if (checkWin(currentPlayer)) return endGame(`${currentPlayer} wins!`);
+        if (boardState.every(c => c)) return endGame('Stalemate!');
+        currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+        statusEl.innerText = `Current: ${currentPlayer}`;
+        if (mode === 'solo' && currentPlayer === 'O') {
+          setTimeout(aiMove, 450);
+        }
+      } else {
+        alert('Incorrect! Turn missed.');
+        currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+        statusEl.innerText = `Current: ${currentPlayer}`;
+        if (mode === 'solo' && currentPlayer === 'O') {
+          setTimeout(aiMove, 450);
+        }
+      }
+    }
+    function checkWin(player) {
+      const wins = [
+        [0,1,2],[3,4,5],[6,7,8],
+        [0,3,6],[1,4,7],[2,5,8],
+        [0,4,8],[2,4,6]
+      ];
+      return wins.some(combo => combo.every(i => boardState[i] === player));
+    }
+    function endGame(msg) {
+      bannerEl.innerText = `🎉 ${msg}`;
+      bannerEl.classList.remove('hidden');
+      document.querySelectorAll('#board button').forEach(b => b.disabled = true);
+    }
+    function aiMove() {
+      const open = boardState.map((v,i) => v === '' ? i : null).filter(v => v !== null);
+      if (open.length === 0) return;
+      const pick = open[Math.floor(Math.random() * open.length)];
+      const aiCorrect = Math.random() < 0.55; // basic difficulty
+      if (aiCorrect) {
+        boardState[pick] = 'O';
+        renderBoard();
+        if (checkWin('O')) return endGame('O wins!');
+        if (boardState.every(c => c)) return endGame('Stalemate!');
+        currentPlayer = 'X';
+        statusEl.innerText = `Current: ${currentPlayer}`;
+      } else {
+        currentPlayer = 'X';
+        statusEl.innerText = `Current: ${currentPlayer}`;
+      }
+    }
+    // Controls & helpers
+    document.getElementById('hintBtn').addEventListener('click', () => panelHint.classList.toggle('hidden'));
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      panelQuestion.innerText = 'Select a square to view the question';
+      panelChoices.innerHTML = '';
+      panelHint.classList.add('hidden');
+      panelHint.innerText = '';
+    });
+    document.getElementById('restartBtn').addEventListener('click', initGame);
+    document.getElementById('mode').addEventListener('change', initGame);
+    document.getElementById('openRef').addEventListener('click', () =>
+      window.open(
+        'https://www.linkedin.com/pulse/five-core-prompting-techniques-practical-ai-systems-concepts-lively-a4m1e/',
+        '_blank'
+      )
+    );
+    // Start
+    initGame();
+  </script>
+</body>
+</html>
